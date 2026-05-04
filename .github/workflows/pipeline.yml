@@ -1,0 +1,39 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: ["main"]
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Login Docker
+        run: echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u "${{ secrets.DOCKER_USERNAME }}" --password-stdin
+
+      - name: Build Images
+        run: |
+          docker build -t ${{ secrets.DOCKER_USERNAME }}/app1:latest ./app1
+          docker build -t ${{ secrets.DOCKER_USERNAME }}/app2:latest ./app2
+          docker build -t ${{ secrets.DOCKER_USERNAME }}/app3:latest ./app3
+
+      - name: Push Images
+        run: |
+          docker push ${{ secrets.DOCKER_USERNAME }}/app1:latest
+          docker push ${{ secrets.DOCKER_USERNAME }}/app2:latest
+          docker push ${{ secrets.DOCKER_USERNAME }}/app3:latest
+
+      - name: Deploy to Kind
+        run: |
+          kubectl set image deployment/app1 app1=${{ secrets.DOCKER_USERNAME }}/app1:latest
+          kubectl set image deployment/app2 app2=${{ secrets.DOCKER_USERNAME }}/app2:latest
+          kubectl set image deployment/app3 app3=${{ secrets.DOCKER_USERNAME }}/app3:latest
+
+      - name: Wait rollout
+        run: |
+          kubectl rollout status deployment/app1
+          kubectl rollout status deployment/app2
+          kubectl rollout status deployment/app3
